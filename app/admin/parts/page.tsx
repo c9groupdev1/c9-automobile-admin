@@ -1,12 +1,15 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AdminPart,
   AdminPartStatus,
   PartReviewAction,
   useAdminParts,
+  useCreateAdminPart,
   usePartCategories,
+  usePartStates,
   useReviewAdminPart,
   useUpdateAdminPart,
 } from '@/hooks/useParts';
@@ -29,6 +32,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import {
   Select,
   SelectContent,
@@ -48,6 +52,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   CheckCircle2,
   Edit3,
+  Eye,
   Loader2,
   Package,
   Plus,
@@ -103,6 +108,7 @@ export default function AdminPartsPage() {
   const [page, setPage] = useState(1);
 
   const { data: categories = [] } = usePartCategories();
+  const { data: states = [] } = usePartStates();
 
   const {
     data: partsRes,
@@ -124,6 +130,7 @@ export default function AdminPartsPage() {
     page,
   });
 
+  const createPart = useCreateAdminPart();
   const updatePart = useUpdateAdminPart();
   const reviewPart = useReviewAdminPart();
 
@@ -142,7 +149,8 @@ export default function AdminPartsPage() {
   const [reviewAction, setReviewAction] = useState<PartReviewAction>('approve');
   const [reviewComments, setReviewComments] = useState('');
 
-  // Edit Dialog State
+  // Create / Edit Dialog State
+  const [isFormOpen, setIsFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<AdminPart | null>(null);
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
@@ -150,9 +158,11 @@ export default function AdminPartsPage() {
   const [editCurrency, setEditCurrency] = useState('NGN');
   const [editCondition, setEditCondition] = useState('new');
   const [editStock, setEditStock] = useState('0');
+  const [editStateId, setEditStateId] = useState<string>('');
   const [editLocation, setEditLocation] = useState('');
   const [editCategoryId, setEditCategoryId] = useState<string>('');
   const [editSubcategoryId, setEditSubcategoryId] = useState<string>('');
+  const [createPublish, setCreatePublish] = useState(true);
   const [editCompatibilities, setEditCompatibilities] = useState<EditCompatRow[]>([]);
 
   const selectedEditCategory = useMemo(
@@ -191,6 +201,23 @@ export default function AdminPartsPage() {
     );
   };
 
+  const openCreateModal = () => {
+    setEditTarget(null);
+    setEditName('');
+    setEditDescription('');
+    setEditPrice('');
+    setEditCurrency('NGN');
+    setEditCondition('new');
+    setEditStock('1');
+    setEditStateId('');
+    setEditLocation('');
+    setEditCategoryId(categories[0] ? String(categories[0].id) : '');
+    setEditSubcategoryId('');
+    setCreatePublish(true);
+    setEditCompatibilities([]);
+    setIsFormOpen(true);
+  };
+
   const openEditModal = (part: AdminPart) => {
     setEditTarget(part);
     setEditName(part.name || '');
@@ -199,6 +226,13 @@ export default function AdminPartsPage() {
     setEditCurrency(part.currency || 'NGN');
     setEditCondition(part.condition || 'new');
     setEditStock(String(part.stock_quantity ?? part.stockQuantity ?? 0));
+    setEditStateId(
+      String(
+        part.state_id ??
+          part.stateId ??
+          (typeof part.state === 'object' && part.state ? part.state.id : '')
+      )
+    );
     setEditLocation(part.location || '');
     setEditCategoryId(
       String(part.category_id ?? part.categoryId ?? part.category?.id ?? '')
@@ -218,43 +252,78 @@ export default function AdminPartsPage() {
         trim_variant: c.trim_variant || c.trimVariant || '',
       }))
     );
+    setIsFormOpen(true);
   };
 
-  const handleSubmitEdit = (e: React.FormEvent) => {
+  const handleSubmitForm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editTarget) return;
-    updatePart.mutate(
-      {
-        id: editTarget.id,
-        data: {
-          ...(editCategoryId ? { category_id: parseInt(editCategoryId, 10) } : {}),
-          ...(editSubcategoryId
-            ? { subcategory_id: parseInt(editSubcategoryId, 10) }
-            : {}),
-          name: editName.trim(),
-          description: editDescription.trim(),
-          price: Number(editPrice) || 0,
-          currency: editCurrency.trim() || 'NGN',
-          condition: editCondition,
-          stock_quantity: parseInt(editStock, 10) || 0,
-          location: editLocation.trim(),
-          compatibilities: editCompatibilities
-            .filter((c) => c.make.trim())
-            .map((c) => ({
-              make: c.make.trim(),
-              ...(c.model.trim() ? { model: c.model.trim() } : {}),
-              ...(c.year_from ? { year_from: parseInt(c.year_from, 10) } : {}),
-              ...(c.year_to ? { year_to: parseInt(c.year_to, 10) } : {}),
-              ...(c.engine.trim() ? { engine: c.engine.trim() } : {}),
-              ...(c.trim_variant.trim()
-                ? { trim_variant: c.trim_variant.trim() }
-                : {}),
-            })),
+    const mappedCompatibilities = editCompatibilities
+      .filter((c) => c.make.trim())
+      .map((c) => ({
+        make: c.make.trim(),
+        ...(c.model.trim() ? { model: c.model.trim() } : {}),
+        ...(c.year_from ? { year_from: parseInt(c.year_from, 10) } : {}),
+        ...(c.year_to ? { year_to: parseInt(c.year_to, 10) } : {}),
+        ...(c.engine.trim() ? { engine: c.engine.trim() } : {}),
+        ...(c.trim_variant.trim()
+          ? { trim_variant: c.trim_variant.trim() }
+          : {}),
+      }));
+
+    if (editTarget) {
+      updatePart.mutate(
+        {
+          id: editTarget.id,
+          data: {
+            ...(editCategoryId ? { category_id: parseInt(editCategoryId, 10) } : {}),
+            ...(editSubcategoryId
+              ? { subcategory_id: parseInt(editSubcategoryId, 10) }
+              : {}),
+            name: editName.trim(),
+            description: editDescription.trim(),
+            price: Number(editPrice) || 0,
+            currency: (editCurrency.trim() || 'NGN').slice(0, 3).toUpperCase(),
+            condition: editCondition,
+            stock_quantity: parseInt(editStock, 10) || 0,
+            ...(editStateId ? { state_id: parseInt(editStateId, 10) } : {}),
+            location: editLocation.trim(),
+            compatibilities: mappedCompatibilities,
+          },
         },
+        {
+          onSuccess: () => {
+            setIsFormOpen(false);
+            setEditTarget(null);
+          },
+        }
+      );
+      return;
+    }
+
+    if (!editCategoryId) return;
+
+    createPart.mutate(
+      {
+        category_id: parseInt(editCategoryId, 10),
+        ...(editSubcategoryId
+          ? { subcategory_id: parseInt(editSubcategoryId, 10) }
+          : {}),
+        name: editName.trim(),
+        description: editDescription.trim(),
+        price: Number(editPrice) || 0,
+        currency: (editCurrency.trim() || 'NGN').slice(0, 3).toUpperCase(),
+        condition: editCondition,
+        stock_quantity: parseInt(editStock, 10) || 0,
+        ...(editStateId ? { state_id: parseInt(editStateId, 10) } : {}),
+        ...(editLocation.trim() ? { location: editLocation.trim() } : {}),
+        publish: createPublish,
+        ...(mappedCompatibilities.length > 0
+          ? { compatibilities: mappedCompatibilities }
+          : {}),
       },
       {
         onSuccess: () => {
-          setEditTarget(null);
+          setIsFormOpen(false);
         },
       }
     );
@@ -271,17 +340,23 @@ export default function AdminPartsPage() {
             Moderate seller part listings, update product details, and manage stock.
           </p>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => refetch()}
-          disabled={isFetching}
-        >
-          <RefreshCw
-            className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`}
-          />
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+          >
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`}
+            />
+            Refresh
+          </Button>
+          <Button size="sm" onClick={openCreateModal}>
+            <Plus className="mr-2 h-4 w-4" />
+            Create C9 Part
+          </Button>
+        </div>
       </div>
 
       {/* Filters Card */}
@@ -434,10 +509,19 @@ export default function AdminPartsPage() {
                       seller?.business_name ||
                       seller?.name ||
                       (c9Owned ? 'C9 Official' : '—');
+                    const imagesList = part.images?.length
+                      ? part.images
+                      : part.media ?? [];
+                    const primaryImg =
+                      imagesList.find((img) => img.isPrimary || img.is_primary) ||
+                      imagesList[0];
                     const thumb =
-                      part.media?.[0]?.url ||
-                      part.media?.[0]?.full_url ||
-                      part.media?.[0]?.path;
+                      part.primaryImage?.url ||
+                      part.primaryImage?.full_url ||
+                      part.primaryImage?.path ||
+                      primaryImg?.url ||
+                      primaryImg?.full_url ||
+                      primaryImg?.path;
 
                     return (
                       <TableRow key={part.id}>
@@ -455,7 +539,10 @@ export default function AdminPartsPage() {
                               </div>
                             )}
                             <div>
-                              <div className="font-medium flex items-center gap-1.5">
+                              <Link
+                                href={`/admin/parts/${part.id}`}
+                                className="font-medium flex items-center gap-1.5 hover:text-[#003399] hover:underline"
+                              >
                                 {part.name}
                                 {c9Owned && (
                                   <Badge
@@ -465,7 +552,7 @@ export default function AdminPartsPage() {
                                     C9
                                   </Badge>
                                 )}
-                              </div>
+                              </Link>
                               <div className="text-xs text-muted-foreground capitalize">
                                 {part.condition}
                                 {part.location ? ` · ${part.location}` : ''}
@@ -501,6 +588,12 @@ export default function AdminPartsPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right space-x-2">
+                          <Link href={`/admin/parts/${part.id}`}>
+                            <Button size="sm" variant="outline">
+                              <Eye className="h-3.5 w-3.5 mr-1" />
+                              View
+                            </Button>
+                          </Link>
                           <Button
                             size="sm"
                             variant="outline"
@@ -557,7 +650,7 @@ export default function AdminPartsPage() {
         open={Boolean(reviewTarget)}
         onOpenChange={(open) => !open && setReviewTarget(null)}
       >
-        <DialogContent className="sm:max-w-2xl p-6 max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-2xl p-6 max-h-[90vh] overflow-y-auto overflow-x-hidden">
           <DialogHeader>
             <DialogTitle className="text-lg">Review Part Listing</DialogTitle>
             <DialogDescription>
@@ -566,28 +659,33 @@ export default function AdminPartsPage() {
           </DialogHeader>
 
           {reviewTarget && (
-            <div className="rounded-lg border bg-slate-50/70 p-4 space-y-3">
-              <div className="flex flex-col sm:flex-row gap-4">
-                {reviewTarget.media && reviewTarget.media.length > 0 ? (
-                  <div className="flex gap-2 overflow-x-auto">
-                    {reviewTarget.media.map((m) => {
-                      const src = m.url || m.full_url || m.path;
-                      if (!src) return null;
-                      return (
-                        <img
-                          key={m.id}
-                          src={src}
-                          alt={reviewTarget.name}
-                          className="h-20 w-20 rounded-md object-cover border bg-white shrink-0"
-                        />
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="h-20 w-20 rounded-md bg-slate-200/70 flex items-center justify-center shrink-0">
-                    <Package className="h-6 w-6 text-slate-400" />
-                  </div>
-                )}
+            <div className="rounded-lg border bg-slate-50/70 p-4 space-y-3 min-w-0">
+              <div className="flex flex-col gap-3 min-w-0">
+                {(() => {
+                  const reviewImages = reviewTarget.images?.length
+                    ? reviewTarget.images
+                    : reviewTarget.media ?? [];
+                  return reviewImages.length > 0 ? (
+                    <div className="flex gap-2 w-full min-w-0 overflow-x-auto pb-1">
+                      {reviewImages.map((m) => {
+                        const src = m.url || m.full_url || m.path;
+                        if (!src) return null;
+                        return (
+                          <img
+                            key={m.id}
+                            src={src}
+                            alt={reviewTarget.name}
+                            className="h-20 w-20 rounded-md object-cover border bg-white shrink-0"
+                          />
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="h-20 w-20 rounded-md bg-slate-200/70 flex items-center justify-center shrink-0">
+                      <Package className="h-6 w-6 text-slate-400" />
+                    </div>
+                  );
+                })()}
 
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-start justify-between gap-2">
@@ -724,19 +822,28 @@ export default function AdminPartsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Part Dialog */}
+      {/* Create / Edit Part Dialog */}
       <Dialog
-        open={Boolean(editTarget)}
-        onOpenChange={(open) => !open && setEditTarget(null)}
+        open={isFormOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setIsFormOpen(false);
+            setEditTarget(null);
+          }
+        }}
       >
-        <DialogContent className="sm:max-w-3xl p-6 max-h-[90vh] overflow-y-auto">
+        <DialogContent className="w-[calc(100vw-2rem)] sm:max-w-3xl p-6 max-h-[90vh] overflow-y-auto overflow-x-hidden">
           <DialogHeader>
-            <DialogTitle>Edit Part Product</DialogTitle>
+            <DialogTitle>
+              {editTarget ? 'Edit Part Product' : 'Create C9-Owned Part Product'}
+            </DialogTitle>
             <DialogDescription>
-              Update listing details, stock, and vehicle compatibilities.
+              {editTarget
+                ? 'Update listing details, stock, and vehicle compatibilities.'
+                : 'Create a new C9-owned part product in the catalog.'}
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handleSubmitEdit} className="space-y-4">
+          <form onSubmit={handleSubmitForm} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Category</Label>
@@ -797,10 +904,11 @@ export default function AdminPartsPage() {
                 rows={3}
                 value={editDescription}
                 onChange={(e) => setEditDescription(e.target.value)}
+                required={!editTarget}
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-4">
               <div className="space-y-1.5">
                 <Label>Price</Label>
                 <Input
@@ -808,6 +916,16 @@ export default function AdminPartsPage() {
                   min={0}
                   value={editPrice}
                   onChange={(e) => setEditPrice(e.target.value)}
+                  required={!editTarget}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Currency</Label>
+                <Input
+                  maxLength={3}
+                  value={editCurrency}
+                  onChange={(e) => setEditCurrency(e.target.value.toUpperCase())}
+                  placeholder="NGN"
                 />
               </div>
               <div className="space-y-1.5">
@@ -817,6 +935,7 @@ export default function AdminPartsPage() {
                   min={0}
                   value={editStock}
                   onChange={(e) => setEditStock(e.target.value)}
+                  required={!editTarget}
                 />
               </div>
               <div className="space-y-1.5">
@@ -837,13 +956,49 @@ export default function AdminPartsPage() {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Location</Label>
-              <Input
-                value={editLocation}
-                onChange={(e) => setEditLocation(e.target.value)}
-              />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label>State (optional)</Label>
+                <Select
+                  value={editStateId}
+                  onValueChange={(v) => setEditStateId(v || '')}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="Select state" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {states.map((st) => (
+                      <SelectItem key={st.id} value={String(st.id)}>
+                        {st.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Location (optional)</Label>
+                <Input
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  maxLength={255}
+                />
+              </div>
             </div>
+
+            {!editTarget && (
+              <div className="flex items-center justify-between rounded-lg border p-3 bg-slate-50/70">
+                <div>
+                  <Label className="text-sm">Publish Immediately</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Make this C9-owned part immediately visible in the marketplace.
+                  </p>
+                </div>
+                <Switch
+                  checked={createPublish}
+                  onCheckedChange={setCreatePublish}
+                />
+              </div>
+            )}
 
             {/* Compatibilities */}
             <div className="space-y-2">
@@ -874,7 +1029,7 @@ export default function AdminPartsPage() {
               {editCompatibilities.map((row, idx) => (
                 <div
                   key={idx}
-                  className="grid gap-2 sm:grid-cols-6 items-center border rounded-md p-2"
+                  className="grid gap-2 sm:grid-cols-7 items-center border rounded-md p-2"
                 >
                   <Input
                     placeholder="Make*"
@@ -931,6 +1086,17 @@ export default function AdminPartsPage() {
                       )
                     }
                   />
+                  <Input
+                    placeholder="Trim"
+                    value={row.trim_variant}
+                    onChange={(e) =>
+                      setEditCompatibilities((prev) =>
+                        prev.map((r, i) =>
+                          i === idx ? { ...r, trim_variant: e.target.value } : r
+                        )
+                      )
+                    }
+                  />
                   <Button
                     type="button"
                     size="icon"
@@ -951,15 +1117,21 @@ export default function AdminPartsPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setEditTarget(null)}
+                onClick={() => {
+                  setIsFormOpen(false);
+                  setEditTarget(null);
+                }}
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={updatePart.isPending}>
-                {updatePart.isPending && (
+              <Button
+                type="submit"
+                disabled={createPart.isPending || updatePart.isPending}
+              >
+                {(createPart.isPending || updatePart.isPending) && (
                   <Loader2 className="h-4 w-4 animate-spin mr-2" />
                 )}
-                Save Changes
+                {editTarget ? 'Save Changes' : 'Create Part'}
               </Button>
             </DialogFooter>
           </form>

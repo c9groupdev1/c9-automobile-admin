@@ -58,6 +58,8 @@ export interface AdminPart {
   status?: AdminPartStatus | string;
   c9_owned?: boolean;
   c9Owned?: boolean;
+  isC9Owned?: boolean;
+  inStock?: boolean;
   category_id?: number | null;
   categoryId?: number | null;
   subcategory_id?: number | null;
@@ -68,13 +70,38 @@ export interface AdminPart {
   stateId?: number | null;
   state?: string | { id: number; name: string } | null;
   location?: string | null;
-  media?: Array<{ id: number; url?: string; path?: string; full_url?: string }>;
+  images?: Array<{
+    id: number;
+    url?: string;
+    path?: string;
+    full_url?: string;
+    isPrimary?: boolean;
+    is_primary?: boolean;
+  }>;
+  primaryImage?: {
+    id?: number;
+    url?: string;
+    path?: string;
+    full_url?: string;
+  } | null;
+  media?: Array<{
+    id: number;
+    url?: string;
+    path?: string;
+    full_url?: string;
+    isPrimary?: boolean;
+    is_primary?: boolean;
+  }>;
   compatibilities?: PartCompatibility[];
   seller?: {
     id: string;
     name?: string;
     business_name?: string;
     email?: string;
+    phoneNumber?: string | null;
+    phone?: string | null;
+    hasVerifiedBadge?: boolean;
+    avatar?: string | null;
   } | null;
   user?: {
     id: string;
@@ -82,9 +109,15 @@ export interface AdminPart {
     business_name?: string;
     email?: string;
   } | null;
+  availability?: string | null;
+  listingId?: string | null;
+  listing_id?: string | null;
   review_comments?: string | null;
+  reviewComments?: string | null;
   created_at?: string;
   createdAt?: string;
+  updated_at?: string;
+  updatedAt?: string;
 }
 
 export interface AdminPartsParams {
@@ -94,6 +127,28 @@ export interface AdminPartsParams {
   search?: string;
   perPage?: number;
   page?: number;
+}
+
+export interface CreateAdminPartPayload {
+  category_id: number;
+  subcategory_id?: number;
+  name: string;
+  description: string;
+  price: number;
+  currency?: string;
+  condition: string;
+  stock_quantity: number;
+  state_id?: number;
+  location?: string;
+  publish?: boolean;
+  compatibilities?: Array<{
+    make: string;
+    model?: string;
+    year_from?: number;
+    year_to?: number;
+    engine?: string;
+    trim_variant?: string;
+  }>;
 }
 
 export interface UpdateAdminPartPayload {
@@ -136,6 +191,18 @@ export function useAdminParts(params: AdminPartsParams = {}) {
   });
 }
 
+export function useAdminPart(id?: string) {
+  return useQuery<AdminPart>({
+    queryKey: ['admin-part', id],
+    enabled: Boolean(id),
+    queryFn: async () => {
+      const response = await api.get(`/admin/parts/${id}`);
+      const payload = response.data;
+      return payload?.data ?? payload;
+    },
+  });
+}
+
 export function usePartCategories() {
   return useQuery<PartCategory[]>({
     queryKey: ['part-categories'],
@@ -147,6 +214,42 @@ export function usePartCategories() {
   });
 }
 
+export function usePartStates() {
+  return useQuery<Array<{ id: number; name: string }>>({
+    queryKey: ['part-states'],
+    queryFn: async () => {
+      const response = await api.get('/states');
+      return response.data?.data ?? response.data ?? [];
+    },
+    staleTime: 1000 * 60 * 60,
+  });
+}
+
+export function useCreateAdminPart() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: CreateAdminPartPayload) => {
+      const response = await api.post('/admin/parts', data);
+      return response.data;
+    },
+    onSuccess: (res) => {
+      queryClient.invalidateQueries({ queryKey: ['admin-parts'] });
+      toast.success('Part Created', {
+        description: res?.message || 'C9-owned part product has been created.',
+      });
+    },
+    onError: (error: unknown) => {
+      const apiMessage =
+        (error as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message;
+      toast.error('Creation Failed', {
+        description: apiMessage || 'Failed to create part product.',
+      });
+    },
+  });
+}
+
 export function useUpdateAdminPart() {
   const queryClient = useQueryClient();
 
@@ -155,8 +258,9 @@ export function useUpdateAdminPart() {
       const response = await api.put(`/admin/parts/${id}`, data);
       return response.data;
     },
-    onSuccess: (res) => {
+    onSuccess: (res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['admin-parts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-part', variables.id] });
       toast.success('Part Updated', {
         description: res?.message || 'Part product details have been updated.',
       });
@@ -185,6 +289,7 @@ export function useReviewAdminPart() {
     },
     onSuccess: (res, variables) => {
       queryClient.invalidateQueries({ queryKey: ['admin-parts'] });
+      queryClient.invalidateQueries({ queryKey: ['admin-part', variables.id] });
       toast.success('Review Submitted', {
         description:
           res?.message || `Part listing action "${variables.action}" applied.`,
