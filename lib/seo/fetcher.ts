@@ -165,7 +165,7 @@ export async function fetchLocationListings(
 
   for (const base of bases) {
     try {
-      const url = `${base}/listings?${queryParams.toString()}`;
+      const url = `${base}/cars?${queryParams.toString()}`;
       const res = await fetch(url, {
         next: { revalidate: 300 }, // 5 min ISR caching
         headers: { Accept: 'application/json' },
@@ -292,7 +292,7 @@ export async function fetchVehicleCatalog(options: {
 
   for (const base of bases) {
     try {
-      const url = `${base}/listings?${queryParams.toString()}`;
+      const url = `${base}/cars?${queryParams.toString()}`;
       const res = await fetch(url, {
         next: { revalidate: 300 },
         headers: { Accept: 'application/json' },
@@ -319,7 +319,7 @@ export async function fetchVehicleCatalog(options: {
         const fallbackParams = new URLSearchParams({ perPage: '12', page: '1' });
         if (options.make) fallbackParams.set('search', options.make);
 
-        const res = await fetch(`${base}/listings?${fallbackParams.toString()}`, {
+        const res = await fetch(`${base}/cars?${fallbackParams.toString()}`, {
           next: { revalidate: 300 },
           headers: { Accept: 'application/json' },
           signal: AbortSignal.timeout(4500),

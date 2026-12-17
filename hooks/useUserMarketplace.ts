@@ -5,35 +5,57 @@ import { toast } from 'sonner';
 export interface ListingQueryParams {
     page?: number;
     perPage?: number;
+    q?: string;
     search?: string;
     make?: string;
     model?: string;
+    year?: number | string;
     condition?: string;
+    bodyType?: string;
     registrationStatus?: string;
     transmission?: string;
     fuelType?: string;
     stateId?: number | string;
+    minAmount?: number | string;
+    maxAmount?: number | string;
     minPrice?: number | string;
     maxPrice?: number | string;
-    sortOrder?: string;
+    boosted?: boolean;
+    isBoosted?: boolean;
+    featured?: boolean;
+    isFeatured?: boolean;
+    sortBy?: 'date' | 'price' | 'priority' | string;
+    sortOrder?: 'asc' | 'desc' | string;
+}
+
+function mapCarQueryParams(params?: ListingQueryParams) {
+    if (!params) return undefined;
+    const { minPrice, maxPrice, ...rest } = params;
+    return {
+        ...rest,
+        minAmount: rest.minAmount ?? minPrice,
+        maxAmount: rest.maxAmount ?? maxPrice,
+    };
 }
 
 export function useUserMarketplaceListings(params?: ListingQueryParams) {
+    const apiParams = mapCarQueryParams(params);
     return useQuery({
-        queryKey: ['marketplace-listings', params],
+        queryKey: ['marketplace-listings', apiParams],
         queryFn: async () => {
-            const response = await api.get('/listings', { params });
+            const response = await api.get('/cars', { params: apiParams });
             return response.data;
         },
     });
 }
 
 export function useInfiniteUserMarketplaceListings(params?: ListingQueryParams) {
+    const apiParams = mapCarQueryParams(params);
     return useInfiniteQuery({
-        queryKey: ['infinite-marketplace-listings', params],
+        queryKey: ['infinite-marketplace-listings', apiParams],
         queryFn: async ({ pageParam = 1 }) => {
-            const response = await api.get('/listings', { 
-                params: { ...params, page: pageParam } 
+            const response = await api.get('/cars', { 
+                params: { ...apiParams, page: pageParam } 
             });
             return response.data;
         },

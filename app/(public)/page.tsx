@@ -17,7 +17,7 @@ import {
     MapPin,
     Calendar,
     SlidersHorizontal,
-    Sparkles,
+    ThumbsUp,
     ChevronLeft,
     ChevronRight,
     Loader2,
@@ -340,9 +340,10 @@ export default function Page() {
         transmission: selectedTransmission || undefined,
         fuelType: selectedFuelType || undefined,
         stateId: selectedStateId || undefined,
-        minPrice: minPrice ? parseFloat(minPrice) : undefined,
-        maxPrice: maxPrice ? parseFloat(maxPrice) : undefined,
-        sort: sort || undefined,
+        minAmount: minPrice ? parseFloat(minPrice) : undefined,
+        maxAmount: maxPrice ? parseFloat(maxPrice) : undefined,
+        sortBy: sort === 'latest' ? 'date' : undefined,
+        sortOrder: sort === 'latest' ? 'desc' : undefined,
     };
 
     const { data: listingsResponse, isLoading, isPlaceholderData } = useUserMarketplaceListings(queryParams);
@@ -433,62 +434,51 @@ export default function Page() {
                         </p>
                     </div>
 
-                    {/* Clean Search Widget */}
-                    <div className="relative z-10 w-full max-w-4xl bg-white p-3 md:p-4 rounded-2xl shadow-xl border border-slate-100">
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-                            <div className="space-y-1.5 text-left">
-                                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wide ml-1">Make</label>
-                                <div className="bg-slate-50 rounded-xl border border-slate-200 hover:border-blue-400 transition-colors">
-                                    <SearchableDropdown
-                                        options={makeOptions}
-                                        value={selectedMake}
-                                        onChange={(val) => { setSelectedMake(String(val)); setPage(1); }}
-                                        placeholder="Any Make"
-                                        loading={isLoadingMakes}
-                                    />
-                                </div>
-                            </div>
-                            <div className="space-y-1.5 text-left">
-                                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wide ml-1">Model</label>
-                                <div className="bg-slate-50 rounded-xl border border-slate-200 hover:border-blue-400 transition-colors">
-                                    <SearchableDropdown
-                                        options={modelOptions}
-                                        value={selectedModel}
-                                        onChange={(val) => { setSelectedModel(String(val)); setPage(1); }}
-                                        placeholder="Any Model"
-                                        disabled={!selectedMake}
-                                        loading={isLoadingModels}
-                                    />
-                                </div>
-                            </div>
-                            <div className="space-y-1.5 text-left">
-                                <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wide ml-1">Condition</label>
-                                <select
-                                    aria-label="Vehicle condition"
-                                    value={selectedCondition}
-                                    onChange={(e) => { setSelectedCondition(e.target.value); setPage(1); }}
-                                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-[#003399]/20 focus:border-[#003399] transition-colors"
-                                >
-                                    <option value="">Any Condition</option>
-                                    <option value="Foreign Used">Foreign Used</option>
-                                    <option value="Local Used">Local Used</option>
-                                    <option value="Brand New">Brand New</option>
-                                </select>
+                    {/* Clean Free-Text Search Widget */}
+                    <div className="relative z-10 w-full bg-white p-2.5 md:p-3 rounded-2xl shadow-xl border border-slate-100">
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                const trimmed = search.trim();
+                                router.push(trimmed ? `/marketplace?search=${encodeURIComponent(trimmed)}` : '/marketplace');
+                            }}
+                            className="flex flex-col sm:flex-row items-stretch gap-2.5"
+                        >
+                            <div className="relative flex-1 min-w-0">
+                                <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    aria-label="Search cars"
+                                    value={search}
+                                    onChange={(e) => {
+                                        setSearch(e.target.value);
+                                        setPage(1);
+                                    }}
+                                    placeholder="Search by make, model, year, or keyword (e.g. 2022 Toyota Camry)..."
+                                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 pl-11 pr-10 text-sm font-medium text-slate-800 placeholder:text-slate-400 hover:border-blue-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#003399]/20 focus:border-[#003399] transition-colors"
+                                />
+                                {search && (
+                                    <button
+                                        type="button"
+                                        aria-label="Clear search"
+                                        onClick={() => {
+                                            setSearch('');
+                                            setPage(1);
+                                        }}
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+                                    >
+                                        <X size={15} />
+                                    </button>
+                                )}
                             </div>
                             <Button
-                                onClick={() => {
-                                    const params = new URLSearchParams();
-                                    if (selectedMake) params.append('make', selectedMake);
-                                    if (selectedModel) params.append('model', selectedModel);
-                                    if (selectedCondition) params.append('condition', selectedCondition);
-                                    router.push(`/marketplace?${params.toString()}`);
-                                }}
-                                className="h-12 w-full bg-[#003399] hover:bg-blue-800 text-white rounded-xl font-bold shadow-md transition-all flex items-center justify-center gap-2"
+                                type="submit"
+                                className="h-12 px-7 bg-[#003399] hover:bg-blue-800 text-white rounded-xl font-bold shadow-md transition-all flex items-center justify-center gap-2 shrink-0"
                             >
                                 <Search size={18} />
                                 Search Cars
                             </Button>
-                        </div>
+                        </form>
                     </div>
                 </div>
 
@@ -503,7 +493,7 @@ export default function Page() {
                         ) : (
                             <CategoryRow
                                 title="Recommended for You"
-                                icon={<Sparkles size={20} />}
+                                icon={<ThumbsUp size={20} />}
                                 items={recommendedResponse.data.data}
                                 router={router}
                                 handleFavoriteToggle={handleFavoriteToggle}

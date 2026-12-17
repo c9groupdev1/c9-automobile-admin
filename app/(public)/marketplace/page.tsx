@@ -210,7 +210,7 @@ function MarketplaceContent() {
 
     // Query Parameters State
     const [page, setPage] = useState(1);
-    const [search, setSearch] = useState(searchParams.get('search') || '');
+    const [search, setSearch] = useState(searchParams.get('search') || searchParams.get('q') || '');
     const [selectedMake, setSelectedMake] = useState<string>(searchParams.get('make') || '');
     const [selectedModel, setSelectedModel] = useState<string>(searchParams.get('model') || '');
     const [selectedCondition, setSelectedCondition] = useState<string>(searchParams.get('condition') || '');
@@ -291,8 +291,9 @@ function MarketplaceContent() {
         transmission: selectedTransmission || undefined,
         fuelType: selectedFuelType || undefined,
         stateId: selectedStateId || undefined,
-        minPrice: minPrice ? parseFloat(minPrice) : undefined,
-        maxPrice: maxPrice ? parseFloat(maxPrice) : undefined,
+        minAmount: minPrice ? parseFloat(minPrice) : undefined,
+        maxAmount: maxPrice ? parseFloat(maxPrice) : undefined,
+        sortBy: 'date',
         sortOrder: sortOrder || undefined,
     };
 

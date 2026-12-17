@@ -119,7 +119,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const base of candidateBases) {
     try {
       const cleanBase = base.replace(/\/+$/, '');
-      const res = await fetch(`${cleanBase}/listings?perPage=100`, {
+      const res = await fetch(`${cleanBase}/cars?perPage=100`, {
         next: { revalidate: 3600 },
         headers: { Accept: 'application/json' },
         signal: AbortSignal.timeout(4000),
